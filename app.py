@@ -31,6 +31,7 @@ class Cliente(db.Model):
     nome = db.Column(db.String(120), nullable=False)
     telefone = db.Column(db.String(30))
     email = db.Column(db.String(120))
+    senha_hash = db.Column(db.String(255), nullable=True)
     veiculos = db.relationship("Veiculo", back_populates="cliente", cascade="all, delete-orphan")
     agendamentos = db.relationship("Agendamento", back_populates="cliente")
 
@@ -315,6 +316,127 @@ def ai_api():
         return jsonify({"error": "Não foi possível consultar a IA. Confira a chave, o modelo e o faturamento da API."}), 502
 
 
+
+# Área exclusiva dos clientes
+def cliente_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("cliente_id"):
+            return redirect(url_for("cliente_entrar", next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+@app.route("/cliente/cadastro", methods=["GET", "POST"])
+def cliente_cadastro():
+    if request.method == "POST":
+        nome = request.form.get("nome", "").strip()
+        telefone = request.form.get("telefone", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        senha = request.form.get("senha", "")
+        confirmar = request.form.get("confirmar_senha", "")
+        if not nome or not email or len(senha) < 8:
+            flash("Preencha nome e e-mail. A senha deve ter pelo menos 8 caracteres.", "danger")
+        elif senha != confirmar:
+            flash("As senhas não conferem.", "danger")
+        elif Cliente.query.filter(db.func.lower(Cliente.email) == email).first():
+            flash("Este e-mail já está cadastrado. Faça seu login.", "danger")
+        else:
+            cliente = Cliente(nome=nome, telefone=telefone, email=email,
+                              senha_hash=generate_password_hash(senha))
+            db.session.add(cliente)
+            db.session.commit()
+            session.clear()
+            session["cliente_id"] = cliente.id
+            flash("Cadastro realizado! Bem-vindo à UpMec.", "success")
+            return redirect(url_for("cliente_painel"))
+    return render_template("cliente_cadastro.html")
+
+
+@app.route("/cliente/entrar", methods=["GET", "POST"])
+def cliente_entrar():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        senha = request.form.get("senha", "")
+        cliente = Cliente.query.filter(db.func.lower(Cliente.email) == email).first()
+        if cliente and cliente.senha_hash and check_password_hash(cliente.senha_hash, senha):
+            session.clear()
+            session["cliente_id"] = cliente.id
+            return redirect(request.args.get("next") or url_for("cliente_painel"))
+        flash("E-mail ou senha incorretos.", "danger")
+    return render_template("cliente_login.html")
+
+
+@app.route("/cliente/sair", methods=["POST"])
+@cliente_required
+def cliente_sair():
+    session.clear()
+    return redirect(url_for("cliente_entrar"))
+
+
+@app.route("/cliente")
+@cliente_required
+def cliente_painel():
+    cliente = db.session.get(Cliente, session["cliente_id"])
+    if not cliente:
+        session.clear()
+        return redirect(url_for("cliente_entrar"))
+    return render_template("cliente_painel.html", cliente=cliente,
+                           servicos=Servico.query.order_by(Servico.nome).all())
+
+
+@app.route("/cliente/motocicletas/nova", methods=["GET", "POST"])
+@cliente_required
+def cliente_nova_moto():
+    if request.method == "POST":
+        modelo = request.form.get("modelo", "").strip()
+        placa = request.form.get("placa", "").strip().upper()
+        ano_raw = request.form.get("ano", "").strip()
+        try:
+            ano = int(ano_raw) if ano_raw else None
+            if not modelo or not placa:
+                raise ValueError()
+            moto = Veiculo(modelo=modelo, placa=placa, ano=ano,
+                           cliente_id=session["cliente_id"])
+            db.session.add(moto)
+            db.session.commit()
+            flash("Motocicleta cadastrada!", "success")
+            return redirect(url_for("cliente_painel"))
+        except Exception:
+            db.session.rollback()
+            flash("Não foi possível cadastrar. Confira os dados e se a placa já está em uso.", "danger")
+    return render_template("cliente_moto_form.html")
+
+
+@app.route("/cliente/agendamento/novo", methods=["GET", "POST"])
+@cliente_required
+def cliente_novo_agendamento():
+    cliente_id = session["cliente_id"]
+    motos = Veiculo.query.filter_by(cliente_id=cliente_id).order_by(Veiculo.modelo).all()
+    servicos = Servico.query.order_by(Servico.nome).all()
+    if request.method == "POST":
+        try:
+            moto = Veiculo.query.filter_by(id=int(request.form.get("veiculo_id", 0)),
+                                           cliente_id=cliente_id).first()
+            servico = db.session.get(Servico, int(request.form.get("servico_id", 0)))
+            data = datetime.strptime(request.form.get("data", ""), "%Y-%m-%d").date()
+            horario = request.form.get("horario", "")
+            if not moto or not servico or data < date.today() or len(horario) != 5:
+                raise ValueError()
+            ag = Agendamento(data=data, horario=horario, status="Pendente",
+                             cliente_id=cliente_id, veiculo_id=moto.id, servico_id=servico.id)
+            db.session.add(ag)
+            db.session.commit()
+            flash("Solicitação enviada! A oficina confirmará seu agendamento.", "success")
+            return redirect(url_for("cliente_painel"))
+        except Exception:
+            db.session.rollback()
+            flash("Confira a motocicleta, o serviço, a data e o horário.", "danger")
+    return render_template("cliente_agendamento_form.html", motos=motos, servicos=servicos,
+                           hoje=date.today().isoformat())
+
+
+
 @app.route("/health")
 def health():
     return {"status": "ok", "app": "UpMec"}
@@ -322,6 +444,12 @@ def health():
 
 with app.app_context():
     db.create_all()
+    # Atualiza bancos já existentes sem apagar os cadastros atuais.
+    from sqlalchemy import inspect
+    colunas_cliente = {col["name"] for col in inspect(db.engine).get_columns("clientes")}
+    if "senha_hash" not in colunas_cliente:
+        with db.engine.begin() as conexao:
+            conexao.exec_driver_sql("ALTER TABLE clientes ADD COLUMN senha_hash VARCHAR(255)")
 
 
 if __name__ == "__main__":
