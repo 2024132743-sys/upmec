@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Faturamento & Caixa · UpMec{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">ADMINISTRAÇÃO</span><h1>Faturamento & Caixa</h1><p>Resumo dos orçamentos registrados no sistema.</p></div><a class="btn primary" href="{{ url_for('list_records', entity='orcamentos') }}">Gerenciar orçamentos</a></div>
+<div class="admin-stats finance-stats">
+  <article class="admin-stat"><span>Orçamentos emitidos</span><strong>{{ quantidade }}</strong><small>Registros cadastrados</small></article>
+  <article class="admin-stat"><span>Valor total orçado</span><strong>R$ {{ '%.2f'|format(total_emitido) }}</strong><small>Soma dos orçamentos emitidos</small></article>
+  <article class="admin-stat"><span>Valores pendentes</span><strong>R$ {{ '%.2f'|format(total_pendente) }}</strong><small>Orçamentos marcados como pendentes</small></article>
+</div>
+<div class="panel"><div class="panel-head"><div><h2>Orçamentos registrados</h2><p>Consulte valores, datas e situação</p></div></div>
+{% if orcamentos %}<div class="table-wrap"><table><thead><tr><th>Data</th><th>Cliente</th><th>Serviço</th><th>Valor</th><th>Status</th></tr></thead><tbody>
+{% for o in orcamentos %}<tr><td>{{ o.data.strftime('%d/%m/%Y') }}</td><td>{{ o.agendamento.cliente.nome }}</td><td>{{ o.agendamento.servico.nome }}</td><td>R$ {{ '%.2f'|format(o.valor_total) }}</td><td><span class="status">{{ o.status }}</span></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<div class="empty">Ainda não existem orçamentos cadastrados.</div>{% endif %}
+</div>
+<p class="finance-note">Observação: o sistema registra orçamentos, mas ainda não possui lançamento de pagamentos ou recebimentos. Por isso, os valores acima representam orçamentos, não dinheiro efetivamente recebido.</p>
+{% endblock %}
