@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Confirme seu e-mail · UpMec{% endblock %}
+{% block content %}
+<div class="login-wrap"><div class="login-card">
+<div class="brand login-brand"><span class="brand-icon">U</span><span>UpMec<small>CONFIRMAÇÃO DE E-MAIL</small></span></div>
+<h2>Verifique sua caixa de entrada</h2>
+<p class="muted">Sua conta foi registrada, mas só poderá entrar depois de confirmar o endereço de e-mail. Confira também a pasta de spam.</p>
+<form method="post" action="{{ url_for('cliente_verificar_novamente') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>E-mail cadastrado</label><input type="email" name="email" value="{{ email }}" required>
+<button class="btn primary full">Enviar novo link de confirmação</button>
+</form>
+<div class="portal-links"><a href="{{ url_for('cliente_entrar') }}">Voltar para entrar</a></div>
+</div></div>
+{% endblock %}
