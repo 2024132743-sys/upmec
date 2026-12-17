@@ -12,6 +12,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
+from sqlalchemy import text
 
 load_dotenv()
 
@@ -466,8 +467,8 @@ def cliente_cadastro():
         email = request.form.get("email", "").strip().lower()
         senha = request.form.get("senha", "")
         confirmar = request.form.get("confirmar_senha", "")
-        if not nome or not email or len(senha) < 8:
-            flash("Preencha nome e e-mail. A senha deve ter pelo menos 8 caracteres.", "danger")
+        if not nome or not telefone or not email or len(senha) < 8:
+            flash("Preencha nome, telefone e e-mail. A senha deve ter pelo menos 8 caracteres.", "danger")
         elif senha != confirmar:
             flash("As senhas não conferem.", "danger")
         elif Cliente.query.filter(db.func.lower(Cliente.email) == email).first():
@@ -581,7 +582,7 @@ def cliente_novo_agendamento():
 @app.route("/health")
 def health():
     try:
-        db.session.execute(db.text("SELECT 1"))
+        db.session.execute(text("SELECT 1"))
         return {"status": "ok", "database": "connected", "app": "UpMec"}, 200
     except Exception:
         db.session.rollback()
