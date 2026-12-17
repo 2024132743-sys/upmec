@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Área do cliente · UpMec{% endblock %}{% block content %}
+<div class="login-wrap"><div class="login-card"><div class="brand login-brand"><span class="brand-icon">U</span><span>UpMec<small>ÁREA DO CLIENTE</small></span></div><p class="muted">Entre para acompanhar sua motocicleta e solicitar serviços.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>E-mail</label><input type="email" name="email" required autocomplete="email"><label>Senha</label><input type="password" name="senha" required autocomplete="current-password"><button class="btn primary full">Entrar</button></form>
+<div class="portal-links"><a href="{{ url_for('cliente_cadastro') }}">Ainda não tenho cadastro</a><a href="{{ url_for('login') }}">Acesso do administrador</a></div></div></div>{% endblock %}
