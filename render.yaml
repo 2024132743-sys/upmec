@@ -17,6 +17,8 @@ services:
         fromDatabase:
           name: upmec-db
           property: connectionString
+      - key: PUBLIC_BASE_URL
+        value: https://upmec.onrender.com
       - key: MAIL_SERVER
         sync: false
       - key: MAIL_PORT
