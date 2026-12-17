@@ -336,7 +336,7 @@ def ai_api():
     try:
         client = OpenAI(api_key=api_key)
         response = client.responses.create(
-            model=os.getenv("OPENAI_MODEL", "gpt-6.3-astra"),
+            model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
             instructions=instructions,
             input=context + "Pergunta do operador: " + question
         )
