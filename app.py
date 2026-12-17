@@ -17,13 +17,19 @@ load_dotenv()
 
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
-app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "troque-esta-chave-antes-de-publicar")
+public_url = os.getenv("PUBLIC_BASE_URL", "")
+is_production = bool(os.getenv("RENDER")) or public_url.startswith("https://")
+secret_key = os.getenv("SECRET_KEY")
+if is_production and not secret_key:
+    raise RuntimeError("Configure uma SECRET_KEY forte nas variáveis de ambiente.")
+app.config["SECRET_KEY"] = secret_key or "chave-local-apenas-para-desenvolvimento"
 database_url = os.getenv("DATABASE_URL", "sqlite:///upmec.db")
 if database_url.startswith("postgres://"):
-    database_url = database_url.replace("postgres://", "postgresql://", 1)
+    database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-public_url = os.getenv("PUBLIC_BASE_URL", "")
 cookie_secure = os.getenv("COOKIE_SECURE", "true" if public_url.startswith("https://") else "false").lower() == "true"
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -293,14 +299,30 @@ def edit_record(entity, record_id=None):
                 elif kind == "number":
                     value = int(raw)
                 elif kind == "money":
-                    value = float(raw.replace(",", "."))
+                    from decimal import Decimal, InvalidOperation
+                    try:
+                        value = Decimal(raw.replace(",", ".")).quantize(Decimal("0.01"))
+                    except InvalidOperation:
+                        raise ValueError(f"O campo {label} deve conter um valor válido.")
+                    if value < 0:
+                        raise ValueError(f"O campo {label} não pode ser negativo.")
                 elif kind == "date":
                     value = datetime.strptime(raw, "%Y-%m-%d").date()
                 elif kind in ("cliente", "veiculo", "servico", "agendamento"):
                     value = int(raw)
                 else:
                     value = raw
+                if kind == "number" and value is not None and name == "ano" and not 1950 <= value <= date.today().year + 1:
+                    raise ValueError("Informe um ano de fabricação válido.")
+                if kind == "status_agendamento" and value not in {"Agendado", "Em andamento", "Concluído", "Cancelado", "Pendente"}:
+                    raise ValueError("Status de agendamento inválido.")
+                if kind == "status_orcamento" and value not in {"Pendente", "Aprovado", "Recusado", "Concluído"}:
+                    raise ValueError("Status de orçamento inválido.")
                 setattr(obj, name, value)
+            if entity == "agendamentos":
+                veiculo = db.session.get(Veiculo, obj.veiculo_id)
+                if not veiculo or veiculo.cliente_id != obj.cliente_id:
+                    raise ValueError("A motocicleta selecionada não pertence ao cliente informado.")
             db.session.add(obj)
             db.session.commit()
             flash("Registro salvo com sucesso!", "success")
@@ -510,7 +532,9 @@ def cliente_nova_moto():
         ano_raw = request.form.get("ano", "").strip()
         try:
             ano = int(ano_raw) if ano_raw else None
-            if not modelo or not placa:
+            if not modelo or not placa or len(placa) not in (7, 8):
+                raise ValueError()
+            if ano is not None and not 1950 <= ano <= date.today().year + 1:
                 raise ValueError()
             moto = Veiculo(modelo=modelo, placa=placa, ano=ano,
                            cliente_id=session["cliente_id"])
@@ -556,7 +580,13 @@ def cliente_novo_agendamento():
 
 @app.route("/health")
 def health():
-    return {"status": "ok", "app": "UpMec"}
+    try:
+        db.session.execute(db.text("SELECT 1"))
+        return {"status": "ok", "database": "connected", "app": "UpMec"}, 200
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Health check: banco de dados indisponível")
+        return {"status": "error", "database": "unavailable", "app": "UpMec"}, 503
 
 
 with app.app_context():
