@@ -12,7 +12,7 @@
       <p class="login-eyebrow">BEM-VINDO DE VOLTA</p>
       <h2>Acesse sua conta</h2>
       <p class="login-description">Entre com seu e-mail e senha para continuar.</p>
-      <div class="login-tabs"><a class="active" href="{{ url_for('cliente_entrar') }}">Sou cliente</a><a href="{{ url_for('login') }}">Sou administrador</a></div>
+      <div class="login-tabs"><a href="{{ url_for('cliente_entrar') }}">Sou cliente</a><a class="active" href="{{ url_for('login') }}">Sou administrador</a></div>
       <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label>E-mail ou usuário</label><input name="username" required autocomplete="username" placeholder="Digite seu e-mail ou usuário">
         <label>Senha</label><input type="password" name="password" required autocomplete="current-password" placeholder="Digite sua senha">
