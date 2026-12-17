@@ -1,4 +1,25 @@
-{% extends "base.html" %}{% block title %}Área do cliente · UpMec{% endblock %}{% block content %}
-<div class="login-wrap"><div class="login-card"><div class="brand login-brand"><span class="brand-icon">U</span><span>UpMec<small>ÁREA DO CLIENTE</small></span></div><p class="muted">Entre para acompanhar sua motocicleta e solicitar serviços.</p>
-<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>E-mail</label><input type="email" name="email" required autocomplete="email"><label>Senha</label><input type="password" name="senha" required autocomplete="current-password"><button class="btn primary full">Entrar</button></form>
-<div class="portal-links"><a href="{{ url_for('cliente_cadastro') }}">Ainda não tenho cadastro</a><a href="{{ url_for('login') }}">Acesso do administrador</a></div></div></div>{% endblock %}
+{% extends "base.html" %}{% block title %}Entrar · UpMec{% endblock %}
+{% block content %}
+<div class="login-screen">
+  <section class="login-hero">
+    <div class="hero-brand"><span class="hero-mark">U</span><span>UpMec</span></div>
+    <p class="hero-tagline">Mecânica que move você</p>
+    <div class="hero-copy"><h1>Cuidamos da sua moto como se fosse nossa.</h1><p>Confiança, tecnologia e transparência em cada etapa do seu atendimento.</p></div>
+    <small class="hero-copyright">© 2026 UpMec Oficina Multimarcas</small>
+  </section>
+  <section class="login-side">
+    <div class="login-form-card">
+      <p class="login-eyebrow">BEM-VINDO DE VOLTA</p>
+      <h2>Acesse sua conta</h2>
+      <p class="login-description">Entre com seu e-mail e senha para continuar.</p>
+      <div class="login-tabs"><a class="active" href="{{ url_for('cliente_entrar') }}">Sou cliente</a><a href="{{ url_for('login') }}">Sou administrador</a></div>
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>E-mail</label><input type="email" name="email" required autocomplete="email" placeholder="Digite seu e-mail">
+        <label>Senha</label><input type="password" name="senha" required autocomplete="current-password" placeholder="Digite sua senha">
+        <button class="btn primary full">Entrar <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="login-register">Ainda não tem cadastro? <a href="{{ url_for('cliente_cadastro') }}">Criar cadastro</a></p>
+    </div>
+  </section>
+</div>
+{% endblock %}
