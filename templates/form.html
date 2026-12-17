@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}{{ 'Editar' if obj.id else 'Novo' }} · {{ cfg.title }}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">CADASTROS</span><h1>{{ 'Editar' if obj.id else 'Novo cadastro' }} · {{ cfg.title }}</h1><p>Preencha os dados abaixo.</p></div><a class="btn secondary" href="{{ url_for('list_records', entity=entity) }}">← Voltar</a></div>
+<div class="panel form-panel"><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-grid">
+{% for name,label,kind,required in cfg.fields %}
+<div class="field {% if kind == 'textarea' %}wide{% endif %}"><label>{{ label }} {% if required %}<b>*</b>{% endif %}</label>
+{% if kind == 'textarea' %}<textarea name="{{ name }}" rows="3">{{ getattr(obj,name,'') or '' }}</textarea>
+{% elif kind in ['cliente','veiculo','servico','agendamento'] %}<select name="{{ name }}" required><option value="">Selecione...</option>{% for value,text in get_options(kind) %}<option value="{{ value }}" {% if getattr(obj,name,None) == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+{% elif kind.startswith('status_') %}<select name="{{ name }}" required>{% for value in (['Agendado','Em andamento','Concluído','Cancelado'] if kind == 'status_agendamento' else ['Pendente','Aprovado','Recusado','Concluído']) %}<option {% if getattr(obj,name,'') == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+{% else %}<input name="{{ name }}" type="{{ {'money':'number'}.get(kind,kind) }}" {% if kind == 'money' %}step="0.01" min="0"{% elif kind == 'number' %}step="1"{% endif %} value="{{ (getattr(obj,name,'')|string) if getattr(obj,name,None) is not none else '' }}" {% if required %}required{% endif %}>{% endif %}
+</div>{% endfor %}</div><div class="form-actions"><button class="btn primary">Salvar cadastro</button><a class="btn secondary" href="{{ url_for('list_records', entity=entity) }}">Cancelar</a></div></form></div>
+{% endblock %}

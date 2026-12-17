@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}{{ cfg.title }} · UpMec{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">CADASTROS</span><h1>{{ cfg.title }}</h1><p>Consulte e gerencie os registros da oficina.</p></div><a class="btn primary" href="{{ url_for('edit_record', entity=entity) }}">＋ Novo cadastro</a></div>
+<form class="searchbar" method="get"><input name="q" value="{{ q }}" placeholder="Buscar por nome, modelo ou placa..."><button class="btn secondary">Buscar</button></form>
+<div class="panel"><div class="table-wrap"><table><thead><tr>{% for c in cfg.columns %}<th>{{ {'id':'ID','nome':'Nome','telefone':'Telefone','email':'E-mail','modelo':'Modelo','placa':'Placa','ano':'Ano','cliente':'Cliente','data':'Data','horario':'Horário','veiculo':'Motocicleta','servico':'Serviço','status':'Status','descricao':'Descrição','preco':'Preço','agendamento':'Agendamento','valor_total':'Valor total'}.get(c,c|capitalize) }}</th>{% endfor %}<th>Ações</th></tr></thead><tbody>
+{% for obj in records %}<tr>{% for c in cfg.columns %}<td>{{ format_value(obj,c) }}</td>{% endfor %}<td class="actions"><a href="{{ url_for('edit_record', entity=entity, record_id=obj.id) }}">Editar</a><form method="post" action="{{ url_for('delete_record', entity=entity, record_id=obj.id) }}" onsubmit="return confirm('Excluir este registro?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link-danger">Excluir</button></form>
+{% if entity == 'agendamentos' and not obj.orcamento %}<form method="post" action="{{ url_for('quote_from_appointment', agendamento_id=obj.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link-action">Gerar orçamento</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="{{ cfg.columns|length + 1 }}" class="empty">Nenhum registro encontrado.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

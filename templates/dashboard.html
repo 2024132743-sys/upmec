@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Painel · UpMec{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">VISÃO GERAL</span><h1>Painel de controle</h1><p>Acompanhe a rotina da sua oficina.</p></div><a class="btn primary" href="{{ url_for('list_records', entity='agendamentos') }}">＋ Novo agendamento</a></div>
+<div class="stats">
+  <div class="stat"><span>Clientes cadastrados</span><strong>{{ total_clientes }}</strong><small>Base de clientes</small></div>
+  <div class="stat"><span>Motocicletas</span><strong>{{ total_veiculos }}</strong><small>Veículos registrados</small></div>
+  <div class="stat"><span>Agendamentos</span><strong>{{ total_agendamentos }}</strong><small>Todos os períodos</small></div>
+  <div class="stat"><span>Orçamentos</span><strong>{{ total_orcamentos }}</strong><small>Emitidos no sistema</small></div>
+</div>
+<div class="panel"><div class="panel-head"><div><h2>Próximos agendamentos cadastrados</h2><p>Visão rápida da agenda</p></div><a href="{{ url_for('list_records', entity='agendamentos') }}">Ver todos →</a></div>
+{% if proximos %}<div class="table-wrap"><table><thead><tr><th>Data</th><th>Horário</th><th>Cliente</th><th>Motocicleta</th><th>Serviço</th><th>Status</th></tr></thead><tbody>
+{% for a in proximos %}<tr><td>{{ a.data.strftime('%d/%m/%Y') }}</td><td>{{ a.horario }}</td><td>{{ a.cliente.nome }}</td><td>{{ a.veiculo.modelo }}</td><td>{{ a.servico.nome }}</td><td><span class="status">{{ a.status }}</span></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<div class="empty">Ainda não há agendamentos. Cadastre o primeiro para começar.</div>{% endif %}
+</div>
+<div class="quick-links"><a href="{{ url_for('list_records', entity='clientes') }}">＋ Cadastrar cliente</a><a href="{{ url_for('list_records', entity='servicos') }}">＋ Cadastrar serviço</a><a href="{{ url_for('ai_page') }}">✦ Conversar com a IA</a></div>
+{% endblock %}
