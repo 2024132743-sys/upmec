@@ -1,101 +1,54 @@
 # UpMec — Sistema de gestão para oficina de motocicletas
 
-Aplicação web responsiva em Flask, com banco relacional e integração opcional/real com a OpenAI Responses API.
+Aplicação web responsiva em Flask, com banco de dados relacional, área administrativa e portal do cliente. A integração com inteligência artificial foi removida.
 
-## O que está incluído
+## Recursos
 
-- Login administrativo (um usuário configurado por variáveis de ambiente).
-- Dashboard com indicadores.
-- CRUD de clientes, motocicletas, serviços, agendamentos e orçamentos.
-- Relacionamentos por chaves estrangeiras.
-- Geração de orçamento a partir de um agendamento, usando o preço inicial do serviço.
-- Assistente de IA via OpenAI Responses API.
-- SQLite para desenvolvimento e PostgreSQL por `DATABASE_URL` em hospedagem.
+- Login administrativo por credenciais configuradas no ambiente do servidor.
+- Cadastro de clientes com confirmação de senha e senha armazenada em hash.
+- Confirmação de e-mail por link com validade de 24 horas.
+- Portal do cliente para cadastrar motocicletas e solicitar agendamentos.
+- Painel administrativo para clientes, motos, serviços, agendamentos e orçamentos.
+- Exclusões bloqueadas quando há registros relacionados, preservando o histórico.
+- Política de privacidade inicial em `/privacidade`.
+- SQLite para desenvolvimento e PostgreSQL recomendado para produção.
 
-## Requisitos
+## Configuração local
 
-- Python 3.10 ou superior.
-- Uma chave de API da OpenAI para usar o assistente de IA. A API é cobrada separadamente da assinatura do ChatGPT.
-- Para publicar online: uma conta em uma plataforma de hospedagem e um banco PostgreSQL persistente.
+1. Instale Python 3.10 ou superior.
+2. Crie e ative um ambiente virtual: `py -m venv .venv` e `.venv\Scripts\activate`.
+3. Execute `pip install -r requirements.txt`.
+4. Copie `.env.example` para `.env` e configure os dados.
+5. Execute `python app.py` e abra `http://127.0.0.1:5000`.
 
-## Executar no Windows
+## Variáveis necessárias
 
-1. Extraia o ZIP para uma pasta, por exemplo `C:\UpMec`.
-2. Instale Python 3.10+ se ainda não tiver.
-3. Abra a pasta no Explorador de Arquivos.
-4. Clique na barra de endereço, digite `cmd` e pressione Enter.
-5. Crie e ative o ambiente virtual:
+- `SECRET_KEY`: chave aleatória longa e secreta.
+- `ADMIN_USERNAME` e `ADMIN_PASSWORD` (ou `ADMIN_PASSWORD_HASH`): acesso administrativo.
+- `DATABASE_URL`: URL do PostgreSQL na hospedagem. Sem ela, o projeto usa SQLite local.
+- `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`: dados SMTP para enviar confirmação de e-mail.
 
-   ```bat
-   py -m venv .venv
-   .venv\Scripts\activate
-   ```
+O cadastro cria uma conta pendente e envia um link de confirmação. O login do cliente só é liberado após confirmar o e-mail. Sem as variáveis SMTP, o envio não funciona e o cliente não consegue ativar a conta; configure o serviço de e-mail antes de divulgar o cadastro.
 
-6. Instale as dependências:
+As senhas dos clientes nunca são armazenadas em texto aberto: o sistema guarda apenas hashes. O administrador continua sendo uma conta configurada no servidor, não um cadastro público.
 
-   ```bat
-   pip install -r requirements.txt
-   ```
+## Publicação na Render
 
-7. Copie `.env.example` para um novo arquivo chamado `.env`.
-8. Edite `.env` e defina `SECRET_KEY`, `ADMIN_USERNAME` e `ADMIN_PASSWORD`.
-   - Use uma senha forte.
-   - Para ativar a IA, coloque sua chave em `OPENAI_API_KEY`.
-   - Não compartilhe o arquivo `.env` e não o envie ao GitHub.
-9. Inicie:
+O arquivo `render.yaml` descreve o serviço e um banco PostgreSQL. Confirme no painel da Render que o banco foi realmente criado e que `DATABASE_URL` está conectado ao serviço. Não use SQLite em filesystem efêmero para dados reais: os dados podem desaparecer após reinícios ou deploys.
 
-   ```bat
-   python app.py
-   ```
+Configure as variáveis SMTP na aba Environment do serviço. Após alterar variáveis, escolha salvar e fazer deploy. Use HTTPS, mantenha a chave `SECRET_KEY` estável e não publique o arquivo `.env`.
 
-10. Abra `http://127.0.0.1:5000` no navegador e entre com o usuário e senha definidos no `.env`.
+## Dados, exclusões e LGPD
 
-O arquivo `upmec.db` será criado automaticamente na primeira execução.
+O sistema bloqueia a exclusão de clientes, motocicletas, serviços ou agendamentos quando existem vínculos que precisam ser preservados. Isso evita apagar histórico de atendimento e orçamentos por acidente.
 
-## Publicar para acessar pelo computador e celular
+A página de privacidade é um modelo inicial e precisa ser revisada e preenchida com a identidade, contatos, finalidades e prazos reais da oficina antes do uso comercial. Configure backups periódicos do PostgreSQL e teste a restauração. A adequação à LGPD depende também dos processos reais da oficina, controles de acesso, retenção e atendimento aos direitos dos titulares; o software sozinho não certifica conformidade.
 
-O projeto inclui `render.yaml` como ponto de partida para publicar na Render:
+## Limitações ainda existentes
 
-1. Crie um repositório privado no GitHub e envie os arquivos do projeto, **sem o `.env`**.
-2. Crie uma conta na Render e conecte o repositório.
-3. Use o Blueprint (`render.yaml`) para criar o serviço web e o banco PostgreSQL.
-4. Configure as variáveis `ADMIN_USERNAME`, `ADMIN_PASSWORD` e `OPENAI_API_KEY` no painel da hospedagem.
-5. Aguarde a publicação e abra o endereço HTTPS fornecido pela plataforma no computador ou celular.
+- Há um único acesso administrativo configurado por variáveis de ambiente; não há cadastro de funcionários, permissões detalhadas ou recuperação de senha administrativa.
+- O sistema não emite nota fiscal, não processa pagamentos e não envia mensagens de WhatsApp.
+- A confirmação de e-mail depende de um provedor SMTP válido.
+- Antes de operar comercialmente, faça testes completos, configure backups e revise a política de privacidade com orientação apropriada.
 
-Antes de usar dados reais, confirme no painel da hospedagem que o banco PostgreSQL persistente foi criado e conectado. Não use o SQLite local como banco de produção em hospedagem com disco efêmero. O plano e os recursos da plataforma podem ter custos e mudar.
-
-Para produção, use HTTPS, senha forte, backups do banco e acesso restrito. O servidor de desenvolvimento do Flask não deve ser usado como servidor público.
-
-## Integração OpenAI
-
-O assistente chama a Responses API pelo SDK oficial Python. A chave fica no servidor em `OPENAI_API_KEY`, nunca no JavaScript do navegador. O modelo pode ser alterado pela variável `OPENAI_MODEL`, caso o modelo configurado não esteja habilitado na sua conta.
-
-A utilização da API gera cobrança separada do ChatGPT. Consulte os limites e preços no painel da API antes de ativar.
-
-Documentação oficial:
-- https://developers.openai.com/api/docs/quickstart
-- https://developers.openai.com/api/reference/python
-
-## Estrutura do banco
-
-| Entidade | Campos principais |
-|---|---|
-| CLIENTE | id, nome, telefone, email |
-| VEICULO | id, modelo, placa, ano, cliente_id |
-| AGENDAMENTO | id, data, horario, status, cliente_id, veiculo_id, servico_id |
-| SERVICO | id, nome, descricao, preco |
-| ORCAMENTO | id, data, valor_total, status, agendamento_id |
-
-`ORCAMENTO.agendamento_id` é único, garantindo no máximo um orçamento por agendamento nesta versão.
-
-## Limitações importantes desta primeira versão
-
-- Login administrativo único; ainda não há cadastro de funcionários, permissões por função ou recuperação de senha.
-- A IA orienta, mas não altera cadastros nem realiza diagnósticos mecânicos definitivos.
-- Não há emissão fiscal, pagamento online, envio automático de WhatsApp ou controle de estoque.
-- Exclusões podem ser bloqueadas quando houver registros relacionados, para proteger a integridade dos dados.
-- Antes de operar comercialmente com dados pessoais, implemente política de privacidade, rotina de backup e controles adequados à LGPD.
-
-## Ajuda
-
-Se o aplicativo apresentar erro, confira o terminal onde `python app.py` está rodando. Não envie sua chave da API nem a senha para ninguém.
+Não compartilhe sua senha, credenciais SMTP ou chaves secretas.
