@@ -8,3 +8,30 @@
 .portal-links{display:flex;flex-direction:column;gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid var(--border,#e5e7eb);text-align:center}
 .portal-links a{color:var(--primary,#2563eb);font-weight:600;text-decoration:none}
 .portal-links a:hover{text-decoration:underline}
+
+/* Tela de acesso UpMec */
+.login-screen{display:grid;grid-template-columns:1fr 1fr;min-height:calc(100vh - 150px);margin:-34px -38px;background:#fff}
+.login-hero{background:#111;color:#fff;padding:clamp(35px,6vw,82px);display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.login-hero:after{content:"";position:absolute;width:360px;height:360px;border:1px solid #e6b80035;border-radius:50%;right:-150px;bottom:-170px;box-shadow:0 0 0 35px #e6b8000c,0 0 0 75px #e6b80008}
+.hero-brand{display:flex;align-items:center;gap:13px;font:800 30px Manrope;position:relative;z-index:1}
+.hero-mark{width:48px;height:48px;border-radius:14px;background:#e6b800;color:#111;display:grid;place-items:center;font:800 28px Manrope}
+.hero-tagline{color:#e6b800;font-weight:700;font-size:14px;margin:14px 0 0 61px;letter-spacing:.4px}
+.hero-copy{max-width:510px;margin:auto 0;position:relative;z-index:1;padding:65px 0}
+.hero-copy h1{font:800 clamp(30px,3.5vw,48px)/1.15 Manrope;margin:0 0 18px}
+.hero-copy p{color:#d0d0d0;font-size:16px;line-height:1.8;max-width:430px}
+.hero-copyright{color:#999;font-size:11px;position:relative;z-index:1}
+.login-side{display:grid;place-items:center;padding:45px 30px;background:#fff}
+.login-form-card{width:min(100%,420px)}
+.login-eyebrow{color:#a88400;font-weight:800;font-size:11px;letter-spacing:2px;margin-bottom:12px}
+.login-form-card h2{font:800 32px Manrope;color:#151515;margin:0 0 10px}
+.login-description{font-size:13px;color:#777;margin-bottom:28px}
+.login-tabs{display:grid;grid-template-columns:1fr 1fr;background:#f1f1ed;border-radius:9px;padding:4px;margin-bottom:25px}
+.login-tabs a{text-align:center;text-decoration:none;color:#666;font-size:12px;font-weight:700;padding:12px 6px;border-radius:7px}
+.login-tabs a.active{background:#e6b800;color:#111}
+.login-form-card label{display:block;margin:16px 0 7px;color:#333}
+.login-form-card input{padding:14px;border-color:#deded8}
+.login-form-card .full{padding:14px;display:flex;gap:10px}
+.login-register{font-size:12px;text-align:center;color:#777;margin-top:24px}
+.login-register a{color:#8a6b00;font-weight:700;text-decoration:none}
+@media(max-width:800px){.login-screen{grid-template-columns:1fr;margin:-27px -22px;min-height:auto}.login-hero{min-height:330px;padding:35px}.hero-copy{padding:38px 0}.hero-copy h1{font-size:32px}.login-side{padding:45px 25px}}
+@media(max-width:650px){.login-screen{margin:-23px -14px}.login-hero{min-height:300px}.hero-copy{padding:30px 0}.hero-copy h1{font-size:29px}.login-side{padding:38px 22px}}
