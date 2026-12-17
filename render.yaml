@@ -13,14 +13,21 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      - key: OPENAI_API_KEY
-        sync: false
-      - key: OPENAI_MODEL
-        value: gpt-6.3-astra
       - key: DATABASE_URL
         fromDatabase:
           name: upmec-db
           property: connectionString
+      - key: MAIL_SERVER
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_DEFAULT_SENDER
+        sync: false
+
 databases:
   - name: upmec-db
     plan: basic-256mb
