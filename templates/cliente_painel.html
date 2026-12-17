@@ -1,6 +1,32 @@
-{% extends "base.html" %}{% block title %}Meu painel · UpMec{% endblock %}{% block content %}
-<div class="page-heading"><div><span class="eyebrow">PORTAL DO CLIENTE</span><h1>Olá, {{ cliente.nome }}!</h1><p>Acompanhe suas motocicletas, solicitações e orçamentos.</p></div><a class="btn primary" href="{{ url_for('cliente_novo_agendamento') }}">＋ Solicitar agendamento</a></div>
-<div class="quick-links"><a href="{{ url_for('cliente_nova_moto') }}">＋ Cadastrar motocicleta</a></div>
-<div class="panel"><div class="panel-head"><div><h2>Minhas motocicletas</h2><p>Veículos vinculados à sua conta</p></div></div>{% if cliente.veiculos %}<div class="table-wrap"><table><thead><tr><th>Modelo</th><th>Placa</th><th>Ano</th></tr></thead><tbody>{% for m in cliente.veiculos %}<tr><td>{{ m.modelo }}</td><td>{{ m.placa }}</td><td>{{ m.ano or '—' }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">Você ainda não cadastrou uma motocicleta.</div>{% endif %}</div>
-<div class="panel"><div class="panel-head"><div><h2>Meus agendamentos</h2><p>As solicitações começam como pendentes até a confirmação da oficina.</p></div></div>{% if cliente.agendamentos %}<div class="table-wrap"><table><thead><tr><th>Data</th><th>Horário</th><th>Motocicleta</th><th>Serviço</th><th>Status</th><th>Orçamento</th></tr></thead><tbody>{% for a in cliente.agendamentos|sort(attribute='data', reverse=true) %}<tr><td>{{ a.data.strftime('%d/%m/%Y') }}</td><td>{{ a.horario }}</td><td>{{ a.veiculo.modelo }}</td><td>{{ a.servico.nome }}</td><td><span class="status">{{ a.status }}</span></td><td>{% if a.orcamento %}R$ {{ '%.2f'|format(a.orcamento.valor_total) }} · {{ a.orcamento.status }}{% else %}Aguardando{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">Você ainda não possui agendamentos.</div>{% endif %}</div>
+{% extends "base.html" %}{% block title %}Área do cliente · UpMec{% endblock %}{% block content %}
+<div class="client-welcome" id="inicio">
+  <div><span class="eyebrow">ÁREA DO CLIENTE</span><h1>Olá, {{ cliente.nome.split(' ')[0] }}!</h1><p>Bem-vindo à sua área do cliente. O que vamos cuidar hoje?</p></div>
+  <span class="client-role">● Cliente</span>
+</div>
+<div class="client-quick-grid">
+  <a class="client-quick-card" href="#veiculos"><span class="quick-icon">◉</span><strong>Meus veículos</strong><small>Gerencie suas motocicletas ({{ cliente.veiculos|length }} cadastradas)</small></a>
+  <a class="client-quick-card" href="{{ url_for('cliente_novo_agendamento') }}"><span class="quick-icon">▣</span><strong>Agendar atendimento</strong><small>Escolha o melhor dia e horário para revisão</small></a>
+  <a class="client-quick-card" href="#servicos"><span class="quick-icon">⚙</span><strong>Catálogo de serviços</strong><small>Conheça os serviços disponíveis na oficina</small></a>
+</div>
+<section class="panel client-section" id="veiculos">
+  <div class="panel-head"><div><h2>Meus Veículos</h2><p>Motocicletas cadastradas na sua conta</p></div><a href="{{ url_for('cliente_nova_moto') }}">＋ Adicionar veículo</a></div>
+  {% if cliente.veiculos %}<div class="client-vehicle-grid">{% for m in cliente.veiculos %}<article class="vehicle-card"><span class="vehicle-symbol">🏍</span><div><strong>{{ m.modelo }}</strong><small>{{ m.placa }}{% if m.ano %} · {{ m.ano }}{% endif %}</small></div></article>{% endfor %}</div>{% else %}<div class="empty">Você ainda não cadastrou uma motocicleta. <a href="{{ url_for('cliente_nova_moto') }}">Cadastrar meu primeiro veículo</a></div>{% endif %}
+</section>
+<section class="panel client-section" id="agendamentos">
+  <div class="panel-head"><div><h2>Meus Agendamentos</h2><p>Acompanhe suas solicitações e confirmações</p></div><a href="{{ url_for('cliente_novo_agendamento') }}">＋ Agendar atendimento</a></div>
+  {% if cliente.agendamentos %}<div class="table-wrap"><table><thead><tr><th>Data</th><th>Horário</th><th>Veículo</th><th>Serviço</th><th>Status</th></tr></thead><tbody>{% for a in cliente.agendamentos|sort(attribute='data', reverse=true) %}<tr><td>{{ a.data.strftime('%d/%m/%Y') }}</td><td>{{ a.horario }}</td><td>{{ a.veiculo.modelo }}</td><td>{{ a.servico.nome }}</td><td><span class="status">{{ a.status }}</span></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">Você ainda não possui agendamentos.</div>{% endif %}
+</section>
+<section class="panel client-section" id="acompanhamento">
+  <div class="panel-head"><div><h2>Acompanhamento</h2><p>Status dos atendimentos da sua motocicleta</p></div></div>
+  {% if cliente.agendamentos %}<div class="tracking-list">{% for a in cliente.agendamentos|sort(attribute='data', reverse=true) %}<div class="tracking-item"><span class="tracking-dot"></span><div><strong>{{ a.veiculo.modelo }} · {{ a.servico.nome }}</strong><small>{{ a.data.strftime('%d/%m/%Y') }} às {{ a.horario }} — {{ a.status }}</small></div></div>{% endfor %}</div>{% else %}<div class="empty">Quando você solicitar um atendimento, poderá acompanhar o andamento por aqui.</div>{% endif %}
+</section>
+<section class="panel client-section" id="orcamentos">
+  <div class="panel-head"><div><h2>Orçamentos</h2><p>Valores vinculados aos seus atendimentos</p></div></div>
+  {% set com_orcamento = cliente.agendamentos|selectattr('orcamento')|list %}
+  {% if com_orcamento %}<div class="table-wrap"><table><thead><tr><th>Data</th><th>Serviço</th><th>Valor</th><th>Status</th></tr></thead><tbody>{% for a in com_orcamento %}<tr><td>{{ a.orcamento.data.strftime('%d/%m/%Y') }}</td><td>{{ a.servico.nome }}</td><td>R$ {{ '%.2f'|format(a.orcamento.valor_total) }}</td><td><span class="status">{{ a.orcamento.status }}</span></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">Você ainda não possui orçamentos.</div>{% endif %}
+</section>
+<section class="panel client-section" id="servicos">
+  <div class="panel-head"><div><h2>Catálogo de Serviços</h2><p>Serviços cadastrados pela oficina</p></div><a href="{{ url_for('cliente_novo_agendamento') }}">Agendar um serviço →</a></div>
+  {% if servicos %}<div class="service-grid">{% for s in servicos %}<article class="service-card"><strong>{{ s.nome }}</strong><p>{{ s.descricao or 'Serviço realizado pela equipe UpMec.' }}</p><span>A partir de R$ {{ '%.2f'|format(s.preco) }}</span></article>{% endfor %}</div>{% else %}<div class="empty">O catálogo será exibido aqui quando a oficina cadastrar os serviços.</div>{% endif %}
+</section>
 {% endblock %}
