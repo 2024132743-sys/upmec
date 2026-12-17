@@ -35,3 +35,39 @@
 .login-register a{color:#8a6b00;font-weight:700;text-decoration:none}
 @media(max-width:800px){.login-screen{grid-template-columns:1fr;margin:-27px -22px;min-height:auto}.login-hero{min-height:330px;padding:35px}.hero-copy{padding:38px 0}.hero-copy h1{font-size:32px}.login-side{padding:45px 25px}}
 @media(max-width:650px){.login-screen{margin:-23px -14px}.login-hero{min-height:300px}.hero-copy{padding:30px 0}.hero-copy h1{font-size:29px}.login-side{padding:38px 22px}}
+
+/* Painel completo da área do cliente */
+.client-sidebar .brand{margin-bottom:35px}
+.client-sidebar nav a{font-size:13px;padding:12px 11px}
+.client-sidebar nav a:hover{background:#303030;color:#f2c400}
+.client-welcome{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:25px}
+.client-welcome h1{font-size:30px}
+.client-welcome p{font-size:13px;color:#777;margin:0}
+.client-role{background:#fff1a8;color:#5f4a00;padding:8px 13px;border-radius:30px;font-size:11px;font-weight:700}
+.client-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:22px}
+.client-quick-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;text-decoration:none;color:#191919;display:flex;flex-direction:column;gap:8px;transition:transform .15s,border-color .15s}
+.client-quick-card:hover{transform:translateY(-2px);border-color:#e6b800}
+.quick-icon{width:36px;height:36px;border-radius:10px;background:#fff2b8;color:#755b00;display:grid;place-items:center;font-size:18px}
+.client-quick-card strong{font:700 14px Manrope}
+.client-quick-card small{font-size:11px;color:#777;line-height:1.5}
+.client-section{scroll-margin-top:18px}
+.client-section .panel-head a{color:#806300}
+.client-vehicle-grid,.service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.vehicle-card,.service-card{border:1px solid #e8e8e2;border-radius:11px;padding:15px;display:flex;align-items:center;gap:13px}
+.vehicle-symbol{width:40px;height:40px;border-radius:10px;background:#fff3bd;display:grid;place-items:center;font-size:19px}
+.vehicle-card strong,.vehicle-card small{display:block}
+.vehicle-card strong,.service-card strong{font:700 13px Manrope}
+.vehicle-card small{color:#777;font-size:11px;margin-top:5px}
+.tracking-list{display:grid;gap:0}
+.tracking-item{display:flex;align-items:flex-start;gap:13px;padding:13px 0;border-bottom:1px solid #eee}
+.tracking-item:last-child{border-bottom:0}
+.tracking-dot{width:10px;height:10px;border-radius:50%;background:#e6b800;margin:4px 0 0 3px;box-shadow:0 0 0 4px #fff3bd}
+.tracking-item strong,.tracking-item small{display:block}
+.tracking-item strong{font-size:12px}
+.tracking-item small{font-size:11px;color:#777;margin-top:5px}
+.service-card{display:block}
+.service-card p{font-size:11px;line-height:1.5;color:#777;margin:8px 0}
+.service-card span{font-size:11px;font-weight:700;color:#806300}
+.empty a{color:#806300;font-weight:700;text-decoration:none}
+@media(max-width:850px){.client-quick-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.client-quick-grid,.client-vehicle-grid,.service-grid{grid-template-columns:1fr}.client-welcome h1{font-size:25px}.client-sidebar nav{padding-bottom:3px}}
