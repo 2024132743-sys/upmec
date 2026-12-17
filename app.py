@@ -1,0 +1,329 @@
+import os
+from datetime import datetime, date
+from functools import wraps
+
+from dotenv import load_dotenv
+from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify
+from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.security import check_password_hash, generate_password_hash
+from openai import OpenAI
+
+load_dotenv()
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "troque-esta-chave-antes-de-publicar")
+database_url = os.getenv("DATABASE_URL", "sqlite:///upmec.db")
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql://", 1)
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.jinja_env.globals["getattr"] = getattr
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True} if database_url.startswith("postgresql") else {}
+
+db = SQLAlchemy(app)
+csrf = CSRFProtect(app)
+
+
+class Cliente(db.Model):
+    __tablename__ = "clientes"
+    id = db.Column("id_cliente", db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False)
+    telefone = db.Column(db.String(30))
+    email = db.Column(db.String(120))
+    veiculos = db.relationship("Veiculo", back_populates="cliente", cascade="all, delete-orphan")
+    agendamentos = db.relationship("Agendamento", back_populates="cliente")
+
+
+class Veiculo(db.Model):
+    __tablename__ = "veiculos"
+    id = db.Column("id_veiculo", db.Integer, primary_key=True)
+    modelo = db.Column(db.String(100), nullable=False)
+    placa = db.Column(db.String(12), nullable=False, unique=True)
+    ano = db.Column(db.Integer)
+    cliente_id = db.Column("id_cliente", db.Integer, db.ForeignKey("clientes.id_cliente"), nullable=False)
+    cliente = db.relationship("Cliente", back_populates="veiculos")
+    agendamentos = db.relationship("Agendamento", back_populates="veiculo")
+
+
+class Servico(db.Model):
+    __tablename__ = "servicos"
+    id = db.Column("id_servico", db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False)
+    descricao = db.Column(db.Text)
+    preco = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    agendamentos = db.relationship("Agendamento", back_populates="servico")
+
+
+class Agendamento(db.Model):
+    __tablename__ = "agendamentos"
+    id = db.Column("id_agendamento", db.Integer, primary_key=True)
+    data = db.Column(db.Date, nullable=False)
+    horario = db.Column(db.String(5), nullable=False)
+    status = db.Column(db.String(30), nullable=False, default="Agendado")
+    cliente_id = db.Column("id_cliente", db.Integer, db.ForeignKey("clientes.id_cliente"), nullable=False)
+    veiculo_id = db.Column("id_veiculo", db.Integer, db.ForeignKey("veiculos.id_veiculo"), nullable=False)
+    servico_id = db.Column("id_servico", db.Integer, db.ForeignKey("servicos.id_servico"), nullable=False)
+    cliente = db.relationship("Cliente", back_populates="agendamentos")
+    veiculo = db.relationship("Veiculo", back_populates="agendamentos")
+    servico = db.relationship("Servico", back_populates="agendamentos")
+    orcamento = db.relationship("Orcamento", back_populates="agendamento", uselist=False,
+                                cascade="all, delete-orphan")
+
+
+class Orcamento(db.Model):
+    __tablename__ = "orcamentos"
+    id = db.Column("id_orcamento", db.Integer, primary_key=True)
+    data = db.Column(db.Date, nullable=False, default=date.today)
+    valor_total = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    status = db.Column(db.String(30), nullable=False, default="Pendente")
+    agendamento_id = db.Column("id_agendamento", db.Integer, db.ForeignKey("agendamentos.id_agendamento"), nullable=False, unique=True)
+    agendamento = db.relationship("Agendamento", back_populates="orcamento")
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("logged_in"):
+            return redirect(url_for("login", next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+@app.context_processor
+def inject_globals():
+    return {"csrf_token": __import__("flask_wtf.csrf", fromlist=["generate_csrf"]).generate_csrf}
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = os.getenv("ADMIN_USERNAME", "admin")
+        password_hash = os.getenv("ADMIN_PASSWORD_HASH")
+        password = os.getenv("ADMIN_PASSWORD", "")
+        supplied_user = request.form.get("username", "")
+        supplied_password = request.form.get("password", "")
+        valid_password = check_password_hash(password_hash, supplied_password) if password_hash else (
+            bool(password) and supplied_password == password
+        )
+        if supplied_user == username and valid_password:
+            session.clear()
+            session["logged_in"] = True
+            return redirect(request.args.get("next") or url_for("dashboard"))
+        flash("Usuário ou senha incorretos.", "danger")
+    return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/")
+@login_required
+def dashboard():
+    return render_template(
+        "dashboard.html",
+        total_clientes=Cliente.query.count(),
+        total_veiculos=Veiculo.query.count(),
+        total_agendamentos=Agendamento.query.count(),
+        total_orcamentos=Orcamento.query.count(),
+        proximos=Agendamento.query.order_by(Agendamento.data, Agendamento.horario).limit(6).all()
+    )
+
+
+CONFIG = {
+    "clientes": {
+        "title": "Clientes", "model": Cliente, "fields": [
+            ("nome", "Nome", "text", True), ("telefone", "Telefone", "text", False),
+            ("email", "E-mail", "email", False)],
+        "columns": ["id", "nome", "telefone", "email"]
+    },
+    "veiculos": {
+        "title": "Motocicletas", "model": Veiculo, "fields": [
+            ("modelo", "Modelo", "text", True), ("placa", "Placa", "text", True),
+            ("ano", "Ano", "number", False), ("cliente_id", "Proprietário", "cliente", True)],
+        "columns": ["id", "modelo", "placa", "ano", "cliente"]
+    },
+    "servicos": {
+        "title": "Serviços", "model": Servico, "fields": [
+            ("nome", "Nome", "text", True), ("descricao", "Descrição", "textarea", False),
+            ("preco", "Preço (R$)", "money", True)],
+        "columns": ["id", "nome", "descricao", "preco"]
+    },
+    "agendamentos": {
+        "title": "Agendamentos", "model": Agendamento, "fields": [
+            ("data", "Data", "date", True), ("horario", "Horário", "time", True),
+            ("status", "Status", "status_agendamento", True), ("cliente_id", "Cliente", "cliente", True),
+            ("veiculo_id", "Motocicleta", "veiculo", True), ("servico_id", "Serviço", "servico", True)],
+        "columns": ["id", "data", "horario", "cliente", "veiculo", "servico", "status"]
+    },
+    "orcamentos": {
+        "title": "Orçamentos", "model": Orcamento, "fields": [
+            ("data", "Data", "date", True), ("valor_total", "Valor total (R$)", "money", True),
+            ("status", "Status", "status_orcamento", True), ("agendamento_id", "Agendamento", "agendamento", True)],
+        "columns": ["id", "data", "agendamento", "valor_total", "status"]
+    }
+}
+
+
+def get_options(kind):
+    return {
+        "cliente": [(x.id, f"{x.nome} — #{x.id}") for x in Cliente.query.order_by(Cliente.nome).all()],
+        "veiculo": [(x.id, f"{x.modelo} ({x.placa})") for x in Veiculo.query.order_by(Veiculo.modelo).all()],
+        "servico": [(x.id, f"{x.nome} — R$ {x.preco:.2f}") for x in Servico.query.order_by(Servico.nome).all()],
+        "agendamento": [(x.id, f"#{x.id} — {x.data:%d/%m/%Y} {x.horario}") for x in Agendamento.query.order_by(Agendamento.data.desc()).all()]
+    }.get(kind, [])
+
+
+def format_value(obj, column):
+    value = getattr(obj, column)
+    if column == "cliente": return obj.cliente.nome if obj.cliente else "—"
+    if column == "veiculo": return f"{obj.veiculo.modelo} ({obj.veiculo.placa})" if obj.veiculo else "—"
+    if column == "servico": return obj.servico.nome if obj.servico else "—"
+    if column == "agendamento": return f"#{obj.agendamento.id} — {obj.agendamento.data:%d/%m/%Y}" if obj.agendamento else "—"
+    if column in ("preco", "valor_total"): return f"R$ {value:.2f}"
+    if isinstance(value, (date, datetime)): return value.strftime("%d/%m/%Y")
+    return value if value is not None else "—"
+
+
+@app.route("/<entity>")
+@login_required
+def list_records(entity):
+    cfg = CONFIG.get(entity)
+    if not cfg: return redirect(url_for("dashboard"))
+    q = request.args.get("q", "").strip()
+    query = cfg["model"].query
+    if q:
+        if entity == "clientes": query = query.filter(Cliente.nome.ilike(f"%{q}%"))
+        elif entity == "veiculos": query = query.filter(db.or_(Veiculo.modelo.ilike(f"%{q}%"), Veiculo.placa.ilike(f"%{q}%")))
+        elif entity == "servicos": query = query.filter(Servico.nome.ilike(f"%{q}%"))
+    records = query.order_by(cfg["model"].id.desc()).all()
+    return render_template("list.html", entity=entity, cfg=cfg, records=records, format_value=format_value, q=q)
+
+
+@app.route("/<entity>/novo", methods=["GET", "POST"])
+@app.route("/<entity>/<int:record_id>/editar", methods=["GET", "POST"])
+@login_required
+def edit_record(entity, record_id=None):
+    cfg = CONFIG.get(entity)
+    if not cfg: return redirect(url_for("dashboard"))
+    obj = db.session.get(cfg["model"], record_id) if record_id else cfg["model"]()
+    if record_id and not obj:
+        flash("Registro não encontrado.", "danger")
+        return redirect(url_for("list_records", entity=entity))
+    if request.method == "POST":
+        try:
+            for name, label, kind, required in cfg["fields"]:
+                raw = request.form.get(name, "").strip()
+                if required and not raw:
+                    raise ValueError(f"O campo {label} é obrigatório.")
+                if not raw:
+                    value = None
+                elif kind == "number":
+                    value = int(raw)
+                elif kind == "money":
+                    value = float(raw.replace(",", "."))
+                elif kind == "date":
+                    value = datetime.strptime(raw, "%Y-%m-%d").date()
+                elif kind in ("cliente", "veiculo", "servico", "agendamento"):
+                    value = int(raw)
+                else:
+                    value = raw
+                setattr(obj, name, value)
+            db.session.add(obj)
+            db.session.commit()
+            flash("Registro salvo com sucesso!", "success")
+            return redirect(url_for("list_records", entity=entity))
+        except Exception as exc:
+            db.session.rollback()
+            flash(str(exc) if isinstance(exc, ValueError) else "Não foi possível salvar. Confira os dados e os relacionamentos.", "danger")
+    return render_template("form.html", entity=entity, cfg=cfg, obj=obj, get_options=get_options)
+
+
+@app.route("/<entity>/<int:record_id>/excluir", methods=["POST"])
+@login_required
+def delete_record(entity, record_id):
+    cfg = CONFIG.get(entity)
+    if not cfg: return redirect(url_for("dashboard"))
+    obj = db.session.get(cfg["model"], record_id)
+    if not obj:
+        flash("Registro não encontrado.", "danger")
+    else:
+        try:
+            db.session.delete(obj)
+            db.session.commit()
+            flash("Registro excluído.", "success")
+        except Exception:
+            db.session.rollback()
+            flash("Não é possível excluir: existem registros vinculados a este item.", "danger")
+    return redirect(url_for("list_records", entity=entity))
+
+
+@app.route("/orcamentos/novo-do-agendamento/<int:agendamento_id>", methods=["POST"])
+@login_required
+def quote_from_appointment(agendamento_id):
+    ag = db.session.get(Agendamento, agendamento_id)
+    if ag and not ag.orcamento:
+        db.session.add(Orcamento(agendamento=ag, valor_total=ag.servico.preco, status="Pendente"))
+        db.session.commit()
+        flash("Orçamento criado com o valor inicial do serviço.", "success")
+    return redirect(url_for("list_records", entity="agendamentos"))
+
+
+@app.route("/ia")
+@login_required
+def ai_page():
+    return render_template("ai.html")
+
+
+@app.route("/api/ia", methods=["POST"])
+@login_required
+def ai_api():
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return jsonify({"error": "A chave OPENAI_API_KEY ainda não foi configurada. Veja o arquivo README."}), 400
+    payload = request.get_json(silent=True) or {}
+    question = (payload.get("message") or "").strip()
+    if not question or len(question) > 4000:
+        return jsonify({"error": "Escreva uma pergunta de até 4.000 caracteres."}), 400
+    context = (
+        f"Contexto do sistema UpMec: {Cliente.query.count()} clientes, "
+        f"{Veiculo.query.count()} motocicletas, {Agendamento.query.count()} agendamentos, "
+        f"{Servico.query.count()} serviços e {Orcamento.query.count()} orçamentos. "
+    )
+    instructions = (
+        "Você é o assistente de apoio da UpMec, oficina mecânica de motocicletas. "
+        "Responda em português brasileiro, com clareza e objetividade. "
+        "Ajude a explicar manutenção, organizar serviços e estruturar estimativas. "
+        "Não invente preços locais, diagnósticos definitivos ou dados de clientes. "
+        "Quando houver risco mecânico ou de segurança, recomende inspeção presencial por profissional. "
+        "Você não executa alterações no banco de dados; apenas orienta o operador."
+    )
+    try:
+        client = OpenAI(api_key=api_key)
+        response = client.responses.create(
+            model=os.getenv("OPENAI_MODEL", "gpt-6.3-astra"),
+            instructions=instructions,
+            input=context + "Pergunta do operador: " + question
+        )
+        return jsonify({"answer": response.output_text})
+    except Exception as exc:
+        app.logger.exception("Falha na integração de IA")
+        return jsonify({"error": "Não foi possível consultar a IA. Confira a chave, o modelo e o faturamento da API."}), 502
+
+
+@app.route("/health")
+def health():
+    return {"status": "ok", "app": "UpMec"}
+
+
+with app.app_context():
+    db.create_all()
+
+
+if __name__ == "__main__":
+    app.run(debug=os.getenv("FLASK_DEBUG", "false").lower() == "true",
+            host="0.0.0.0", port=int(os.getenv("PORT", "5000")))

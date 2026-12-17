@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: upmec
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-6.3-astra
+      - key: DATABASE_URL
+        fromDatabase:
+          name: upmec-db
+          property: connectionString
+databases:
+  - name: upmec-db
+    plan: basic-256mb
