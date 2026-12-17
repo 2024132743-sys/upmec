@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from email.message import EmailMessage
 import smtplib
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
@@ -29,7 +29,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=cookie_secure,
-    PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8),
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     MAX_CONTENT_LENGTH=2 * 1024 * 1024,
 )
 app.jinja_env.globals["getattr"] = getattr
