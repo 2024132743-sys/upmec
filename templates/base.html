@@ -7,7 +7,9 @@
 </head>
 <body>
 <div class="app-shell">
-  {% if session.get('logged_in') %}
+  {% if session.get('cliente_id') %}
+  <aside class="sidebar"><a class="brand" href="{{ url_for('cliente_painel') }}"><span class="brand-icon">U</span><span>UpMec<small>ÁREA DO CLIENTE</small></span></a><nav><a href="{{ url_for('cliente_painel') }}">▦ <span>Meu painel</span></a><a href="{{ url_for('cliente_nova_moto') }}">◉ <span>Cadastrar moto</span></a><a href="{{ url_for('cliente_novo_agendamento') }}">▣ <span>Solicitar horário</span></a></nav><form action="{{ url_for('cliente_sair') }}" method="post" class="logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sair da conta ↗</button></form></aside>
+  {% elif session.get('logged_in') %}
   <aside class="sidebar">
     <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-icon">U</span><span>UpMec<small>GESTÃO DE OFICINA</small></span></a>
     <nav>
@@ -23,7 +25,7 @@
   </aside>
   {% endif %}
   <main class="main-area">
-    {% if session.get('logged_in') %}<header class="topbar"><span>Oficina mecânica de motocicletas</span><span class="user-pill">● Administrador</span></header>{% endif %}
+    {% if session.get('cliente_id') %}<header class="topbar"><span>Portal do cliente</span><span class="user-pill">● Cliente</span></header>{% elif session.get('logged_in') %}<header class="topbar"><span>Oficina mecânica de motocicletas</span><span class="user-pill">● Administrador</span></header>{% endif %}
     <section class="content">
       {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
       {% block content %}{% endblock %}
