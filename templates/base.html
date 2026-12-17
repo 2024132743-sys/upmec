@@ -21,12 +21,13 @@
   <aside class="sidebar">
     <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-icon">U</span><span>UpMec<small>GESTÃO DE OFICINA</small></span></a>
     <nav>
-      <a href="{{ url_for('dashboard') }}">▦ <span>Painel</span></a>
-      <a href="{{ url_for('list_records', entity='clientes') }}">♙ <span>Clientes</span></a>
+      <a href="{{ url_for('dashboard') }}">▦ <span>Controle Geral</span></a>
+      <a href="{{ url_for('dashboard') }}#fila">▣ <span>Fila de Execução</span></a>
+      <a href="{{ url_for('list_records', entity='clientes') }}">♙ <span>Clientes & Motos</span></a>
+      <a href="{{ url_for('financeiro') }}">＄ <span>Faturamento & Caixa</span></a>
       <a href="{{ url_for('list_records', entity='veiculos') }}">◉ <span>Motocicletas</span></a>
-      <a href="{{ url_for('list_records', entity='agendamentos') }}">▣ <span>Agendamentos</span></a>
+      <a href="{{ url_for('list_records', entity='agendamentos') }}">▤ <span>Agendamentos</span></a>
       <a href="{{ url_for('list_records', entity='servicos') }}">⚙ <span>Serviços</span></a>
-      <a href="{{ url_for('list_records', entity='orcamentos') }}">▤ <span>Orçamentos</span></a>
       <a href="{{ url_for('ai_page') }}">✦ <span>Assistente IA</span></a>
     </nav>
     <form action="{{ url_for('logout') }}" method="post" class="logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sair da conta ↗</button></form>
