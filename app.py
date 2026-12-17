@@ -125,13 +125,43 @@ def logout():
 @app.route("/")
 @login_required
 def dashboard():
+    hoje = date.today()
+    fila = Agendamento.query.filter(Agendamento.data >= hoje).order_by(
+        Agendamento.data, Agendamento.horario
+    ).limit(12).all()
+    total_orcamentos_valor = db.session.query(
+        db.func.coalesce(db.func.sum(Orcamento.valor_total), 0)
+    ).scalar()
     return render_template(
         "dashboard.html",
         total_clientes=Cliente.query.count(),
         total_veiculos=Veiculo.query.count(),
         total_agendamentos=Agendamento.query.count(),
+        agendamentos_hoje=Agendamento.query.filter_by(data=hoje).count(),
+        pendentes=Agendamento.query.filter(
+            db.func.lower(Agendamento.status).in_(["pendente", "aguardando aprovação"])
+        ).count(),
         total_orcamentos=Orcamento.query.count(),
-        proximos=Agendamento.query.order_by(Agendamento.data, Agendamento.horario).limit(6).all()
+        total_orcamentos_valor=total_orcamentos_valor,
+        fila=fila
+    )
+
+
+@app.route("/financeiro")
+@login_required
+def financeiro():
+    total_emitido = db.session.query(
+        db.func.coalesce(db.func.sum(Orcamento.valor_total), 0)
+    ).scalar()
+    pendentes_financeiros = Orcamento.query.filter(
+        db.func.lower(Orcamento.status).in_(["pendente", "aguardando pagamento"])
+    ).all()
+    return render_template(
+        "financeiro.html",
+        orcamentos=Orcamento.query.order_by(Orcamento.data.desc()).all(),
+        total_emitido=total_emitido,
+        total_pendente=sum((o.valor_total for o in pendentes_financeiros), start=0),
+        quantidade=Orcamento.query.count()
     )
 
 
