@@ -2,12 +2,13 @@
 {% block content %}
 <div class="login-wrap"><div class="login-card">
   <div class="brand login-brand"><span class="brand-icon">U</span><span>UpMec<small>GESTÃO DE OFICINA</small></span></div>
-  <p class="muted">Entre para acessar o painel da oficina.</p>
+  <p class="muted">Acesso administrativo da oficina.</p>
   <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Usuário</label><input name="username" required autocomplete="username" placeholder="Seu usuário">
     <label>Senha</label><input type="password" name="password" required autocomplete="current-password" placeholder="Sua senha">
-    <button class="btn primary full">Entrar no sistema</button>
+    <button class="btn primary full">Entrar como administrador</button>
   </form>
-  <p class="tiny muted">Configure ADMIN_USERNAME e ADMIN_PASSWORD no arquivo .env antes do primeiro acesso.</p>
+  <p class="tiny muted">Configure ADMIN_USERNAME e ADMIN_PASSWORD no painel do Render.</p>
+  <div class="portal-links"><a href="{{ url_for('cliente_entrar') }}">Sou cliente · Entrar</a><a href="{{ url_for('cliente_cadastro') }}">Criar cadastro de cliente</a></div>
 </div></div>
 {% endblock %}
