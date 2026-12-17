@@ -28,7 +28,6 @@
       <a href="{{ url_for('list_records', entity='veiculos') }}">◉ <span>Motocicletas</span></a>
       <a href="{{ url_for('list_records', entity='agendamentos') }}">▤ <span>Agendamentos</span></a>
       <a href="{{ url_for('list_records', entity='servicos') }}">⚙ <span>Serviços</span></a>
-      <a href="{{ url_for('ai_page') }}">✦ <span>Assistente IA</span></a>
     </nav>
     <form action="{{ url_for('logout') }}" method="post" class="logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sair da conta ↗</button></form>
   </aside>
@@ -39,7 +38,7 @@
       {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
       {% block content %}{% endblock %}
     </section>
-    <footer>UpMec · Gestão simples e organizada para sua oficina</footer>
+    <footer>UpMec · Gestão simples e organizada para sua oficina · <a href="{{ url_for('politica_privacidade') }}">Privacidade</a></footer>
   </main>
 </div>
 </body></html>
