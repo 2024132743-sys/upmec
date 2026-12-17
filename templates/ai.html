@@ -1,9 +1,0 @@
-{% extends "base.html" %}{% block title %}Assistente IA · UpMec{% endblock %}
-{% block content %}
-<div class="page-heading"><div><span class="eyebrow">INTELIGÊNCIA ARTIFICIAL</span><h1>Assistente UpMec</h1><p>Peça ajuda para explicar serviços, manutenção e estimativas.</p></div><span class="ai-chip">✦ IA OpenAI</span></div>
-<div class="chat-panel"><div class="chat-intro"><div class="ai-orb">✦</div><div><h2>Como posso ajudar sua oficina?</h2><p>Faça uma pergunta sobre manutenção, atendimento ou organização de serviços.</p></div></div>
-<div id="chatMessages" class="chat-messages"><div class="bubble assistant">Olá! Sou o assistente da UpMec. Posso ajudar a explicar procedimentos de manutenção, organizar descrições de serviços e estruturar estimativas. O que você precisa?</div></div>
-<form id="chatForm" class="chat-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input id="chatInput" maxlength="4000" placeholder="Digite sua pergunta..." required><button class="btn primary" id="sendButton">Enviar ↗</button></form>
-<p class="tiny muted">As respostas são orientativas. Diagnósticos e reparos devem ser confirmados por um mecânico qualificado. O uso da API pode gerar custos separados da assinatura do ChatGPT.</p>
-</div><script src="{{ url_for('static', filename='js/chat.js') }}"></script>
-{% endblock %}
