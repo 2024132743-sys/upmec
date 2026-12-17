@@ -10,10 +10,12 @@ from flask import Flask, render_template, request, redirect, url_for, flash, ses
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 load_dotenv()
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "troque-esta-chave-antes-de-publicar")
 database_url = os.getenv("DATABASE_URL", "sqlite:///upmec.db")
 if database_url.startswith("postgres://"):
@@ -341,7 +343,8 @@ def enviar_verificacao(cliente):
         raise RuntimeError("O envio de e-mail ainda não foi configurado pela oficina.")
     serializer = URLSafeTimedSerializer(app.config["SECRET_KEY"])
     token = serializer.dumps({"cliente_id": cliente.id, "email": cliente.email}, salt="upmec-email-verification")
-    link = url_for("cliente_verificar_email", token=token, _external=True)
+    base_url = os.getenv("PUBLIC_BASE_URL", request.url_root).rstrip("/")
+    link = base_url + url_for("cliente_verificar_email", token=token)
     mensagem = EmailMessage()
     mensagem["Subject"] = "Confirme seu e-mail - UpMec"
     mensagem["From"] = os.getenv("MAIL_DEFAULT_SENDER")
