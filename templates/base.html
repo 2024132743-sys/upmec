@@ -8,7 +8,15 @@
 <body>
 <div class="app-shell">
   {% if session.get('cliente_id') %}
-  <aside class="sidebar"><a class="brand" href="{{ url_for('cliente_painel') }}"><span class="brand-icon">U</span><span>UpMec<small>ÁREA DO CLIENTE</small></span></a><nav><a href="{{ url_for('cliente_painel') }}">▦ <span>Meu painel</span></a><a href="{{ url_for('cliente_nova_moto') }}">◉ <span>Cadastrar moto</span></a><a href="{{ url_for('cliente_novo_agendamento') }}">▣ <span>Solicitar horário</span></a></nav><form action="{{ url_for('cliente_sair') }}" method="post" class="logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sair da conta ↗</button></form></aside>
+  <aside class="sidebar client-sidebar"><a class="brand" href="{{ url_for('cliente_painel') }}"><span class="brand-icon">U</span><span>UpMec<small>ÁREA DO CLIENTE</small></span></a><nav>
+      <a href="{{ url_for('cliente_painel') }}">▦ <span>Início</span></a>
+      <a href="{{ url_for('cliente_painel') }}#veiculos">◉ <span>Meus Veículos</span></a>
+      <a href="{{ url_for('cliente_novo_agendamento') }}">▣ <span>Agendar Atendimento</span></a>
+      <a href="{{ url_for('cliente_painel') }}#servicos">⚙ <span>Catálogo de Serviços</span></a>
+      <a href="{{ url_for('cliente_painel') }}#agendamentos">▤ <span>Meus Agendamentos</span></a>
+      <a href="{{ url_for('cliente_painel') }}#acompanhamento">◷ <span>Acompanhamento</span></a>
+      <a href="{{ url_for('cliente_painel') }}#orcamentos">▧ <span>Orçamentos</span></a>
+    </nav><form action="{{ url_for('cliente_sair') }}" method="post" class="logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>← Sair</button></form></aside>
   {% elif session.get('logged_in') %}
   <aside class="sidebar">
     <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-icon">U</span><span>UpMec<small>GESTÃO DE OFICINA</small></span></a>
