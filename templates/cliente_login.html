@@ -19,6 +19,13 @@
         <button class="btn primary full">Entrar <span aria-hidden="true">→</span></button>
       </form>
       <p class="login-register">Ainda não tem cadastro? <a href="{{ url_for('cliente_cadastro') }}">Criar cadastro</a></p>
+      {% if email_pendente %}
+      <form method="post" action="{{ url_for('cliente_verificar_novamente') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="email" value="{{ email_pendente }}">
+        <button class="btn full">Reenviar confirmação de e-mail</button>
+      </form>
+      {% endif %}
     </div>
   </section>
 </div>
