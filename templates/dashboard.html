@@ -1,16 +1,21 @@
-{% extends "base.html" %}{% block title %}Painel · UpMec{% endblock %}
+{% extends "base.html" %}{% block title %}Controle Geral · UpMec{% endblock %}
 {% block content %}
-<div class="page-heading"><div><span class="eyebrow">VISÃO GERAL</span><h1>Painel de controle</h1><p>Acompanhe a rotina da sua oficina.</p></div><a class="btn primary" href="{{ url_for('list_records', entity='agendamentos') }}">＋ Novo agendamento</a></div>
-<div class="stats">
-  <div class="stat"><span>Clientes cadastrados</span><strong>{{ total_clientes }}</strong><small>Base de clientes</small></div>
-  <div class="stat"><span>Motocicletas</span><strong>{{ total_veiculos }}</strong><small>Veículos registrados</small></div>
-  <div class="stat"><span>Agendamentos</span><strong>{{ total_agendamentos }}</strong><small>Todos os períodos</small></div>
-  <div class="stat"><span>Orçamentos</span><strong>{{ total_orcamentos }}</strong><small>Emitidos no sistema</small></div>
+<div class="page-heading"><div><span class="eyebrow">ADMINISTRAÇÃO</span><h1>Controle Geral da Oficina</h1><p>Visão atual dos agendamentos, cadastros e orçamentos.</p></div><a class="btn primary" href="{{ url_for('list_records', entity='agendamentos') }}">＋ Novo agendamento</a></div>
+<div class="admin-stats">
+  <article class="admin-stat"><span>Motocicletas cadastradas</span><strong>{{ total_veiculos }}</strong><small>Veículos registrados no sistema</small></article>
+  <article class="admin-stat"><span>Agendados hoje</span><strong>{{ agendamentos_hoje }}</strong><small>{{ total_agendamentos }} agendamentos no total</small></article>
+  <article class="admin-stat"><span>Aguardando confirmação</span><strong>{{ pendentes }}</strong><small>Solicitações pendentes</small></article>
+  <article class="admin-stat"><span>Orçamentos emitidos</span><strong>{{ total_orcamentos }}</strong><small>Total: R$ {{ '%.2f'|format(total_orcamentos_valor) }}</small></article>
 </div>
-<div class="panel"><div class="panel-head"><div><h2>Próximos agendamentos cadastrados</h2><p>Visão rápida da agenda</p></div><a href="{{ url_for('list_records', entity='agendamentos') }}">Ver todos →</a></div>
-{% if proximos %}<div class="table-wrap"><table><thead><tr><th>Data</th><th>Horário</th><th>Cliente</th><th>Motocicleta</th><th>Serviço</th><th>Status</th></tr></thead><tbody>
-{% for a in proximos %}<tr><td>{{ a.data.strftime('%d/%m/%Y') }}</td><td>{{ a.horario }}</td><td>{{ a.cliente.nome }}</td><td>{{ a.veiculo.modelo }}</td><td>{{ a.servico.nome }}</td><td><span class="status">{{ a.status }}</span></td></tr>{% endfor %}
-</tbody></table></div>{% else %}<div class="empty">Ainda não há agendamentos. Cadastre o primeiro para começar.</div>{% endif %}
+<div class="panel admin-queue" id="fila">
+  <div class="panel-head"><div><h2>Fila de Execução</h2><p>Próximos atendimentos registrados na oficina</p></div><a href="{{ url_for('list_records', entity='agendamentos') }}">Gerenciar agendamentos →</a></div>
+  {% if fila %}<div class="table-wrap"><table><thead><tr><th>Data</th><th>Horário</th><th>Cliente</th><th>Moto</th><th>Serviço</th><th>Status</th><th>Ação</th></tr></thead><tbody>
+  {% for a in fila %}<tr><td>{{ a.data.strftime('%d/%m/%Y') }}</td><td>{{ a.horario }}</td><td>{{ a.cliente.nome }}</td><td>{{ a.veiculo.modelo }} · {{ a.veiculo.placa }}</td><td>{{ a.servico.nome }}</td><td><span class="status">{{ a.status }}</span></td><td><a class="link-action" href="{{ url_for('edit_record', entity='agendamentos', record_id=a.id) }}">Ver / atualizar</a></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty">Não há atendimentos futuros cadastrados.</div>{% endif %}
 </div>
-<div class="quick-links"><a href="{{ url_for('list_records', entity='clientes') }}">＋ Cadastrar cliente</a><a href="{{ url_for('list_records', entity='servicos') }}">＋ Cadastrar serviço</a><a href="{{ url_for('ai_page') }}">✦ Conversar com a IA</a></div>
+<div class="admin-shortcuts">
+  <a href="{{ url_for('list_records', entity='clientes') }}">♙ <span><strong>Clientes</strong><small>Consultar cadastros</small></span></a>
+  <a href="{{ url_for('list_records', entity='veiculos') }}">◉ <span><strong>Motocicletas</strong><small>Consultar veículos</small></span></a>
+  <a href="{{ url_for('financeiro') }}">＄ <span><strong>Faturamento & Caixa</strong><small>Ver orçamentos e valores</small></span></a>
+</div>
 {% endblock %}
