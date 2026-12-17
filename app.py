@@ -4,6 +4,7 @@ from email.message import EmailMessage
 import smtplib
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from functools import wraps
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify
@@ -22,7 +23,15 @@ if database_url.startswith("postgres://"):
     database_url = database_url.replace("postgres://", "postgresql://", 1)
 app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.getenv("FLASK_ENV") == "production")
+public_url = os.getenv("PUBLIC_BASE_URL", "")
+cookie_secure = os.getenv("COOKIE_SECURE", "true" if public_url.startswith("https://") else "false").lower() == "true"
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=cookie_secure,
+    PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8),
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+)
 app.jinja_env.globals["getattr"] = getattr
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True} if database_url.startswith("postgresql") else {}
 
@@ -88,6 +97,27 @@ class Orcamento(db.Model):
     agendamento = db.relationship("Agendamento", back_populates="orcamento")
 
 
+def safe_next_url(target, fallback):
+    """Aceita somente caminhos locais, evitando redirecionamento para sites externos."""
+    if not target:
+        return fallback
+    parsed = urlparse(target)
+    if parsed.scheme or parsed.netloc or not target.startswith("/") or target.startswith("//"):
+        return fallback
+    return target
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.is_secure or cookie_secure:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -116,7 +146,8 @@ def login():
         if supplied_user == username and valid_password:
             session.clear()
             session["logged_in"] = True
-            return redirect(request.args.get("next") or url_for("dashboard"))
+            session.permanent = True
+            return redirect(safe_next_url(request.args.get("next"), url_for("dashboard")))
         flash("Usuário ou senha incorretos.", "danger")
     return render_template("login.html")
 
@@ -446,7 +477,8 @@ def cliente_entrar():
                 return render_template("cliente_login.html", email_pendente=email)
             session.clear()
             session["cliente_id"] = cliente.id
-            return redirect(request.args.get("next") or url_for("cliente_painel"))
+            session.permanent = True
+            return redirect(safe_next_url(request.args.get("next"), url_for("cliente_painel")))
         flash("E-mail ou senha incorretos.", "danger")
     return render_template("cliente_login.html")
 
@@ -505,8 +537,9 @@ def cliente_novo_agendamento():
             servico = db.session.get(Servico, int(request.form.get("servico_id", 0)))
             data = datetime.strptime(request.form.get("data", ""), "%Y-%m-%d").date()
             horario = request.form.get("horario", "")
-            if not moto or not servico or data < date.today() or len(horario) != 5:
+            if not moto or not servico or data < date.today():
                 raise ValueError()
+            datetime.strptime(horario, "%H:%M")
             ag = Agendamento(data=data, horario=horario, status="Pendente",
                              cliente_id=cliente_id, veiculo_id=moto.id, servico_id=servico.id)
             db.session.add(ag)
