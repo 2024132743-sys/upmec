@@ -71,3 +71,22 @@
 .empty a{color:#806300;font-weight:700;text-decoration:none}
 @media(max-width:850px){.client-quick-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.client-quick-grid,.client-vehicle-grid,.service-grid{grid-template-columns:1fr}.client-welcome h1{font-size:25px}.client-sidebar nav{padding-bottom:3px}}
+
+/* Painel administrativo */
+.admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:0 0 22px}
+.admin-stat{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px;box-shadow:0 3px 14px #11111108}
+.admin-stat span,.admin-stat small{display:block}
+.admin-stat span{font-size:11px;color:#777;font-weight:600}
+.admin-stat strong{display:block;font:800 27px Manrope;color:#171717;margin:12px 0 5px}
+.admin-stat small{font-size:10px;color:#888;line-height:1.5}
+.admin-queue{scroll-margin-top:20px}
+.admin-queue .panel-head a{color:#806300}
+.admin-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.admin-shortcuts>a{display:flex;align-items:center;gap:13px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:#8a6b00;font-size:20px}
+.admin-shortcuts strong,.admin-shortcuts small{display:block}
+.admin-shortcuts strong{font:700 12px Manrope;color:#222}
+.admin-shortcuts small{font-size:10px;color:#888;margin-top:4px}
+.finance-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.finance-note{font-size:11px;color:#777;line-height:1.6;padding:0 3px}
+@media(max-width:900px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.admin-stats,.finance-stats,.admin-shortcuts{grid-template-columns:1fr}.admin-stat{padding:16px}}
