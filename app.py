@@ -1,5 +1,8 @@
 import os
 from datetime import datetime, date
+from email.message import EmailMessage
+import smtplib
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from functools import wraps
 
 from dotenv import load_dotenv
@@ -7,7 +10,6 @@ from flask import Flask, render_template, request, redirect, url_for, flash, ses
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import check_password_hash, generate_password_hash
-from openai import OpenAI
 
 load_dotenv()
 
@@ -18,6 +20,7 @@ if database_url.startswith("postgres://"):
     database_url = database_url.replace("postgres://", "postgresql://", 1)
 app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.getenv("FLASK_ENV") == "production")
 app.jinja_env.globals["getattr"] = getattr
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True} if database_url.startswith("postgresql") else {}
 
@@ -32,6 +35,7 @@ class Cliente(db.Model):
     telefone = db.Column(db.String(30))
     email = db.Column(db.String(120))
     senha_hash = db.Column(db.String(255), nullable=True)
+    email_verificado = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     veiculos = db.relationship("Veiculo", back_populates="cliente", cascade="all, delete-orphan")
     agendamentos = db.relationship("Agendamento", back_populates="cliente")
 
@@ -283,13 +287,25 @@ def delete_record(entity, record_id):
     if not obj:
         flash("Registro não encontrado.", "danger")
     else:
-        try:
-            db.session.delete(obj)
-            db.session.commit()
-            flash("Registro excluído.", "success")
-        except Exception:
-            db.session.rollback()
-            flash("Não é possível excluir: existem registros vinculados a este item.", "danger")
+        relacionados = False
+        if entity == "clientes":
+            relacionados = bool(obj.veiculos or obj.agendamentos)
+        elif entity == "veiculos":
+            relacionados = bool(obj.agendamentos)
+        elif entity == "servicos":
+            relacionados = bool(obj.agendamentos)
+        elif entity == "agendamentos":
+            relacionados = obj.orcamento is not None
+        if relacionados:
+            flash("Não é possível excluir: este registro possui dados relacionados. Preserve o histórico da oficina.", "danger")
+        else:
+            try:
+                db.session.delete(obj)
+                db.session.commit()
+                flash("Registro excluído.", "success")
+            except Exception:
+                db.session.rollback()
+                flash("Não é possível excluir: existem registros vinculados a este item.", "danger")
     return redirect(url_for("list_records", entity=entity))
 
 
@@ -304,47 +320,6 @@ def quote_from_appointment(agendamento_id):
     return redirect(url_for("list_records", entity="agendamentos"))
 
 
-@app.route("/ia")
-@login_required
-def ai_page():
-    return render_template("ai.html")
-
-
-@app.route("/api/ia", methods=["POST"])
-@login_required
-def ai_api():
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
-        return jsonify({"error": "A chave OPENAI_API_KEY ainda não foi configurada. Veja o arquivo README."}), 400
-    payload = request.get_json(silent=True) or {}
-    question = (payload.get("message") or "").strip()
-    if not question or len(question) > 4000:
-        return jsonify({"error": "Escreva uma pergunta de até 4.000 caracteres."}), 400
-    context = (
-        f"Contexto do sistema UpMec: {Cliente.query.count()} clientes, "
-        f"{Veiculo.query.count()} motocicletas, {Agendamento.query.count()} agendamentos, "
-        f"{Servico.query.count()} serviços e {Orcamento.query.count()} orçamentos. "
-    )
-    instructions = (
-        "Você é o assistente de apoio da UpMec, oficina mecânica de motocicletas. "
-        "Responda em português brasileiro, com clareza e objetividade. "
-        "Ajude a explicar manutenção, organizar serviços e estruturar estimativas. "
-        "Não invente preços locais, diagnósticos definitivos ou dados de clientes. "
-        "Quando houver risco mecânico ou de segurança, recomende inspeção presencial por profissional. "
-        "Você não executa alterações no banco de dados; apenas orienta o operador."
-    )
-    try:
-        client = OpenAI(api_key=api_key)
-        response = client.responses.create(
-            model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
-            instructions=instructions,
-            input=context + "Pergunta do operador: " + question
-        )
-        return jsonify({"answer": response.output_text})
-    except Exception as exc:
-        app.logger.exception("Falha na integração de IA")
-        return jsonify({"error": "Não foi possível consultar a IA. Confira a chave, o modelo e o faturamento da API."}), 502
-
 
 
 # Área exclusiva dos clientes
@@ -355,6 +330,76 @@ def cliente_required(view):
             return redirect(url_for("cliente_entrar", next=request.path))
         return view(*args, **kwargs)
     return wrapped
+
+
+def email_configurado():
+    return all(os.getenv(k) for k in ("MAIL_SERVER", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_DEFAULT_SENDER"))
+
+
+def enviar_verificacao(cliente):
+    if not email_configurado():
+        raise RuntimeError("O envio de e-mail ainda não foi configurado pela oficina.")
+    serializer = URLSafeTimedSerializer(app.config["SECRET_KEY"])
+    token = serializer.dumps({"cliente_id": cliente.id, "email": cliente.email}, salt="upmec-email-verification")
+    link = url_for("cliente_verificar_email", token=token, _external=True)
+    mensagem = EmailMessage()
+    mensagem["Subject"] = "Confirme seu e-mail - UpMec"
+    mensagem["From"] = os.getenv("MAIL_DEFAULT_SENDER")
+    mensagem["To"] = cliente.email
+    mensagem.set_content(
+        f"Olá, {cliente.nome}!\n\nConfirme seu e-mail para ativar sua conta UpMec acessando:\n{link}\n\n"
+        "O link expira em 24 horas. Se você não solicitou este cadastro, ignore esta mensagem."
+    )
+    servidor = os.getenv("MAIL_SERVER")
+    porta = int(os.getenv("MAIL_PORT", "587"))
+    if porta == 465:
+        with smtplib.SMTP_SSL(servidor, porta, timeout=20) as smtp:
+            smtp.login(os.getenv("MAIL_USERNAME"), os.getenv("MAIL_PASSWORD"))
+            smtp.send_message(mensagem)
+    else:
+        with smtplib.SMTP(servidor, porta, timeout=20) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.ehlo()
+            smtp.login(os.getenv("MAIL_USERNAME"), os.getenv("MAIL_PASSWORD"))
+            smtp.send_message(mensagem)
+
+
+@app.route("/privacidade")
+def politica_privacidade():
+    return render_template("privacidade.html")
+
+
+@app.route("/cliente/verificar/<token>")
+def cliente_verificar_email(token):
+    serializer = URLSafeTimedSerializer(app.config["SECRET_KEY"])
+    try:
+        dados = serializer.loads(token, salt="upmec-email-verification", max_age=86400)
+        cliente = db.session.get(Cliente, dados.get("cliente_id"))
+        if not cliente or cliente.email != dados.get("email"):
+            raise BadSignature("Conta não encontrada.")
+        cliente.email_verificado = True
+        db.session.commit()
+        flash("E-mail confirmado! Agora você pode entrar na sua conta.", "success")
+        return redirect(url_for("cliente_entrar"))
+    except SignatureExpired:
+        flash("O link expirou. Solicite um novo e-mail de confirmação.", "danger")
+    except BadSignature:
+        flash("Link de confirmação inválido. Solicite um novo link.", "danger")
+    return redirect(url_for("cliente_entrar"))
+
+
+@app.route("/cliente/verificar-novamente", methods=["POST"])
+def cliente_verificar_novamente():
+    email = request.form.get("email", "").strip().lower()
+    cliente = Cliente.query.filter(db.func.lower(Cliente.email) == email).first()
+    if cliente and not cliente.email_verificado:
+        try:
+            enviar_verificacao(cliente)
+        except Exception:
+            app.logger.exception("Falha ao reenviar verificação de e-mail")
+    flash("Se houver uma conta pendente para esse e-mail, enviaremos uma nova confirmação.", "info")
+    return redirect(url_for("cliente_entrar"))
 
 
 @app.route("/cliente/cadastro", methods=["GET", "POST"])
@@ -370,16 +415,19 @@ def cliente_cadastro():
         elif senha != confirmar:
             flash("As senhas não conferem.", "danger")
         elif Cliente.query.filter(db.func.lower(Cliente.email) == email).first():
-            flash("Este e-mail já está cadastrado. Faça seu login.", "danger")
+            flash("Este e-mail já está cadastrado. Faça seu login ou solicite nova confirmação.", "danger")
         else:
             cliente = Cliente(nome=nome, telefone=telefone, email=email,
-                              senha_hash=generate_password_hash(senha))
+                              senha_hash=generate_password_hash(senha), email_verificado=False)
             db.session.add(cliente)
             db.session.commit()
-            session.clear()
-            session["cliente_id"] = cliente.id
-            flash("Cadastro realizado! Bem-vindo à UpMec.", "success")
-            return redirect(url_for("cliente_painel"))
+            try:
+                enviar_verificacao(cliente)
+                flash("Cadastro criado! Enviamos um link de confirmação para seu e-mail. Verifique também o spam.", "success")
+            except Exception:
+                app.logger.exception("Conta criada, mas o e-mail de confirmação não foi enviado")
+                flash("Cadastro salvo, mas o envio do e-mail ainda não está configurado. A oficina precisa configurar o serviço de e-mail.", "danger")
+            return render_template("cliente_verificacao_pendente.html", email=email)
     return render_template("cliente_cadastro.html")
 
 
@@ -390,6 +438,9 @@ def cliente_entrar():
         senha = request.form.get("senha", "")
         cliente = Cliente.query.filter(db.func.lower(Cliente.email) == email).first()
         if cliente and cliente.senha_hash and check_password_hash(cliente.senha_hash, senha):
+            if not cliente.email_verificado:
+                flash("Confirme seu e-mail antes de entrar. Você pode solicitar um novo link abaixo.", "warning")
+                return render_template("cliente_login.html", email_pendente=email)
             session.clear()
             session["cliente_id"] = cliente.id
             return redirect(request.args.get("next") or url_for("cliente_painel"))
@@ -480,6 +531,9 @@ with app.app_context():
     if "senha_hash" not in colunas_cliente:
         with db.engine.begin() as conexao:
             conexao.exec_driver_sql("ALTER TABLE clientes ADD COLUMN senha_hash VARCHAR(255)")
+    if "email_verificado" not in colunas_cliente:
+        with db.engine.begin() as conexao:
+            conexao.exec_driver_sql("ALTER TABLE clientes ADD COLUMN email_verificado BOOLEAN NOT NULL DEFAULT TRUE")
 
 
 if __name__ == "__main__":
